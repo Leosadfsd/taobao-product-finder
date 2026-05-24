@@ -65,7 +65,8 @@ class TaobaoProductFinderTests(unittest.TestCase):
             report = finder.run_pipeline(args)
         markdown = finder.format_markdown(report)
         self.assertEqual(report.provider, "browser_assist")
-        self.assertIn("Browser fallback", markdown)
+        self.assertIn("浏览器备用链接", markdown)
+        self.assertIn("风险提示", markdown)
         self.assertIn("s.taobao.com", markdown)
 
     def test_item_id_fallback_opens_item_page(self):

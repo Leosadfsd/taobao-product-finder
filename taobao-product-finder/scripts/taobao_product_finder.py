@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find and compare Taobao/Tmall products from a shopping requirement."""
+"""按购买需求查找并对比淘宝/天猫商品。"""
 
 from __future__ import annotations
 
@@ -300,13 +300,13 @@ class OfficialProvider(BaseProvider):
         if criteria.keyword:
             missing = self.missing_for_search()
             if missing:
-                raise ProviderUnavailable(self.name, "Official material search credentials are missing.", missing)
+                raise ProviderUnavailable(self.name, "官方物料搜索凭证缺失。", missing)
             payload = self._material_search(criteria, limit)
             candidates = self._normalize_material_response(payload)
         elif criteria.item_ids:
             missing = self.missing_for_detail()
             if missing:
-                raise ProviderUnavailable(self.name, "Official detail credentials are missing.", missing)
+                raise ProviderUnavailable(self.name, "官方详情接口凭证缺失。", missing)
 
         if criteria.item_ids:
             existing_ids = {candidate.item_id for candidate in candidates if candidate.item_id}
@@ -418,7 +418,7 @@ class JustOneApiProvider(BaseProvider):
 
     def search(self, criteria: QueryCriteria, limit: int) -> tuple[list[ProductCandidate], list[str]]:
         if not self.token:
-            raise ProviderUnavailable(self.name, "Just One API token is missing.", ["JUSTONEAPI_TOKEN"])
+            raise ProviderUnavailable(self.name, "Just One API token 缺失。", ["JUSTONEAPI_TOKEN"])
         if criteria.item_ids and (not criteria.keyword or criteria.keyword in criteria.item_ids):
             products = []
             for item_id in criteria.item_ids[:limit]:
@@ -488,7 +488,7 @@ class OneboundProvider(BaseProvider):
             missing.append("ONEBOUND_ENDPOINT")
         raise ProviderUnavailable(
             self.name,
-            "Onebound support is reserved until account-specific endpoint docs are available.",
+            "Onebound provider 已预留；拿到账户专属 endpoint 文档后再启用。",
             missing,
         )
 
@@ -497,7 +497,7 @@ class BrowserAssistProvider(BaseProvider):
     name = "browser_assist"
 
     def search(self, criteria: QueryCriteria, limit: int) -> tuple[list[ProductCandidate], list[str]]:
-        return [], ["API-backed search unavailable. Open the fallback URL and manually confirm visible product data."]
+        return [], ["API 搜索不可用。请打开浏览器备用链接，并人工确认页面可见商品信息。"]
 
 
 def top_sign(params: dict[str, Any], secret: str, sign_method: str = "hmac") -> str:
@@ -665,21 +665,21 @@ def price_fit_score(price: float | None, criteria: QueryCriteria) -> float:
 def recommendation_for(product: ProductCandidate, criteria: QueryCriteria) -> str:
     notes = []
     if product.matched_terms:
-        notes.append("matches " + ", ".join(product.matched_terms[:4]))
+        notes.append("匹配 " + ", ".join(product.matched_terms[:4]))
     if criteria.max_price is not None and product.price is not None:
-        notes.append("within budget" if product.price <= criteria.max_price else "over budget")
+        notes.append("符合预算" if product.price <= criteria.max_price else "超出预算")
     if product.is_tmall:
-        notes.append("Tmall shop signal")
+        notes.append("天猫店铺信号")
     if product.volume:
-        notes.append(f"volume {product.volume}")
-    return "; ".join(notes) or "needs manual confirmation"
+        notes.append(f"销量/付款人数 {product.volume}")
+    return "；".join(notes) or "需要人工确认"
 
 
 def business_warnings(payload: dict[str, Any]) -> list[str]:
     warnings = []
     code = payload.get("code")
     if code not in (None, 0, "0"):
-        warnings.append(f"Provider business code {code}: {payload.get('message') or payload.get('msg')}")
+        warnings.append(f"Provider 业务码 {code}: {payload.get('message') or payload.get('msg')}")
     return warnings
 
 
@@ -729,14 +729,14 @@ def run_pipeline(args: argparse.Namespace) -> SearchReport:
     except ProviderUnavailable as exc:
         warnings.append(str(exc))
         if exc.missing:
-            warnings.append("Missing configuration: " + ", ".join(exc.missing))
+            warnings.append("缺少配置：" + ", ".join(exc.missing))
         provider = BrowserAssistProvider()
         products, provider_warnings = provider.search(criteria, args.top_n)
         warnings.extend(provider_warnings)
 
     ranked = rank_products(criteria, products, args.top_n)
     if not ranked:
-        warnings.append("No normalized products returned; use fallback URL for manual confirmation.")
+        warnings.append("没有返回可归一化的商品；请使用备用链接人工确认。")
     return SearchReport(
         query=args.query,
         criteria=criteria,
@@ -749,21 +749,21 @@ def run_pipeline(args: argparse.Namespace) -> SearchReport:
 
 def format_markdown(report: SearchReport) -> str:
     lines = [
-        "# Taobao Product Finder Result",
+        "# 淘宝商品查找结果",
         "",
-        f"- Query: {report.query}",
-        f"- Provider: {report.provider}",
-        f"- Keyword: {report.criteria.keyword or report.criteria.query}",
+        f"- 需求：{report.query}",
+        f"- 数据源：{report.provider}",
+        f"- 关键词：{report.criteria.keyword or report.criteria.query}",
     ]
     if report.criteria.max_price is not None:
-        lines.append(f"- Max price: {report.criteria.max_price:g}")
+        lines.append(f"- 最高价：{report.criteria.max_price:g}")
     if report.criteria.min_price is not None:
-        lines.append(f"- Min price: {report.criteria.min_price:g}")
+        lines.append(f"- 最低价：{report.criteria.min_price:g}")
     if report.fallback_url:
-        lines.append(f"- Browser fallback: {report.fallback_url}")
+        lines.append(f"- 浏览器备用链接：{report.fallback_url}")
     if report.warnings:
         lines.append("")
-        lines.append("## Warnings")
+        lines.append("## 风险提示")
         for warning in report.warnings:
             lines.append(f"- {warning}")
     if not report.products:
@@ -772,9 +772,9 @@ def format_markdown(report: SearchReport) -> str:
     lines.extend(
         [
             "",
-            "## Candidates",
+            "## 候选商品",
             "",
-            "| Rank | Score | Title | Price | Volume | Shop | Location | Link |",
+            "| 排名 | 评分 | 标题 | 价格 | 销量/付款人数 | 店铺 | 地区 | 链接 |",
             "| ---: | ---: | --- | ---: | ---: | --- | --- | --- |",
         ]
     )
@@ -783,19 +783,19 @@ def format_markdown(report: SearchReport) -> str:
             "| {rank} | {score:.2f} | {title} | {price} | {volume} | {shop} | {location} | {link} |".format(
                 rank=index,
                 score=product.score,
-                title=md_cell(product.title or "(missing title)"),
+                title=md_cell(product.title or "(缺少标题)"),
                 price="" if product.price is None else f"{product.price:g}",
                 volume="" if product.volume is None else str(product.volume),
                 shop=md_cell(product.shop_title),
                 location=md_cell(product.location),
-                link=f"[open]({product.item_url})" if product.item_url else "",
+                link=f"[打开]({product.item_url})" if product.item_url else "",
             )
         )
     lines.append("")
-    lines.append("## Notes")
+    lines.append("## 推荐理由")
     for index, product in enumerate(report.products, start=1):
-        missing = ", ".join(product.missing_terms[:5]) if product.missing_terms else "none"
-        lines.append(f"- #{index}: {product.recommendation}. Missing terms: {missing}.")
+        missing = ", ".join(product.missing_terms[:5]) if product.missing_terms else "无"
+        lines.append(f"- #{index}：{product.recommendation}。缺失关键词：{missing}。")
     return "\n".join(lines) + "\n"
 
 
@@ -853,11 +853,11 @@ def write_csv(report: SearchReport, path: str | None) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Find and compare Taobao/Tmall products safely.")
-    parser.add_argument("--query", required=True, help="Natural-language shopping requirement or item URL/ID.")
-    parser.add_argument("--top-n", type=int, default=10, help="Maximum products to return.")
-    parser.add_argument("--format", choices=["md", "json", "csv"], default="md", help="Output format.")
-    parser.add_argument("--out", help="Output file path. CSV writes to stdout when omitted.")
+    parser = argparse.ArgumentParser(description="安全检索和对比淘宝/天猫商品。")
+    parser.add_argument("--query", required=True, help="自然语言购买需求、商品链接或商品 ID。")
+    parser.add_argument("--top-n", type=int, default=10, help="最多返回的商品数量。")
+    parser.add_argument("--format", choices=["md", "json", "csv"], default="md", help="输出格式。")
+    parser.add_argument("--out", help="输出文件路径。CSV 未指定时写到 stdout。")
     parser.add_argument("--provider", choices=["auto", "official", "justoneapi", "thirdparty", "onebound", "browser_assist"], default="auto")
     parser.add_argument("--min-price", type=float)
     parser.add_argument("--max-price", type=float)
@@ -865,9 +865,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--need-free-shipment", action="store_true")
     parser.add_argument("--sort", choices=["relevance", "match", "sales_desc", "price_asc", "price_desc"], default="relevance")
     parser.add_argument("--timeout", type=int, default=30)
-    parser.add_argument("--detail-limit", type=int, default=5, help="Number of top official candidates to enrich with detail API.")
+    parser.add_argument("--detail-limit", type=int, default=5, help="使用官方详情 API 补全的前 N 个候选商品数量。")
     parser.add_argument("--sign-method", choices=["hmac", "md5"], default="hmac")
-    parser.add_argument("--include-raw", action="store_true", help="Include provider raw payloads in JSON output.")
+    parser.add_argument("--include-raw", action="store_true", help="在 JSON 输出中包含 provider 原始 payload。")
     return parser
 
 
@@ -892,7 +892,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stdout.write(output)
         return 0
     except Exception as exc:  # noqa: BLE001 - CLI should report concise failures.
-        print(f"taobao-product-finder failed: {exc}", file=sys.stderr)
+        print(f"taobao-product-finder 执行失败：{exc}", file=sys.stderr)
         return 2
 
 

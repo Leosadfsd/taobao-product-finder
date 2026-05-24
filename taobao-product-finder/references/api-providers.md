@@ -1,23 +1,23 @@
-# API Providers
+# API Provider 说明
 
-## Official Taobao Open Platform
+## 淘宝开放平台官方 API
 
-Use this provider first when credentials are available.
+拿到官方凭证时优先使用这个 provider。
 
-- Search API: `taobao.tbk.dg.material.optional`
-- Detail API: `taobao.item.detail.get`
-- Endpoint: `https://eco.taobao.com/router/rest`
-- Credentials:
+- 搜索 API：`taobao.tbk.dg.material.optional`
+- 详情 API：`taobao.item.detail.get`
+- Endpoint：`https://eco.taobao.com/router/rest`
+- 凭证：
   - `TAOBAO_APP_KEY`
   - `TAOBAO_APP_SECRET`
-  - `TAOBAO_ADZONE_ID` for material search
-- Useful search inputs:
-  - `q`: keyword
-  - `start_price`, `end_price`: price range
-  - `is_tmall`: Tmall-only filter
-  - `need_free_shipment`: free-shipping filter
-  - `sort`: `total_sales_des`, `price_asc`, `price_des`, `match`
-- Useful detail modules:
+  - `TAOBAO_ADZONE_ID`，用于物料搜索
+- 常用搜索入参：
+  - `q`：关键词
+  - `start_price`、`end_price`：价格区间
+  - `is_tmall`：只看天猫
+  - `need_free_shipment`：包邮过滤
+  - `sort`：`total_sales_des`、`price_asc`、`price_des`、`match`
+- 常用详情模块：
   - `item`
   - `price`
   - `delivery`
@@ -27,49 +27,49 @@ Use this provider first when credentials are available.
   - `feature`
   - `props`
 
-The official API still requires signed TOP requests. Do not log or persist the app secret.
+官方 API 需要 TOP 签名请求。不要打印、保存或提交 `TAOBAO_APP_SECRET`。
 
 ## Just One API
 
-Use this as the preferred third-party provider when official Taobao app creation is blocked or slow.
+当淘宝开放平台应用创建或资质暂时受限时，使用 Just One API 作为首选第三方 provider。
 
-- Search API: `/api/taobao/search-item-list/v1`
-- Detail API: `/api/taobao/get-item-detail/v4`
-- Credentials:
+- 搜索 API：`/api/taobao/search-item-list/v1`
+- 详情 API：`/api/taobao/get-item-detail/v4`
+- 凭证：
   - `JUSTONEAPI_TOKEN`
-  - Optional `JUSTONEAPI_BASE_URL`, default `https://api.justoneapi.com`
-  - Optional `TAOBAO_PRODUCT_PROVIDER=justoneapi` to force this provider in auto mode
-- Search inputs:
+  - 可选 `JUSTONEAPI_BASE_URL`，默认 `https://api.justoneapi.com`
+  - 可选 `TAOBAO_PRODUCT_PROVIDER=justoneapi`，用于在 auto 模式下强制走 Just One API
+- 搜索入参：
   - `keyword`
-  - `sort`: `_sale`, `_bid`, `bid`, `_coefp`
+  - `sort`：`_sale`、`_bid`、`bid`、`_coefp`
   - `tmall`
   - `startPrice`
   - `endPrice`
   - `page`
-  - China mainland base URL option: `http://47.117.133.51:30015`
+  - 中国大陆备用 base URL：`http://47.117.133.51:30015`
 
-Treat this as a paid/third-party data source. Respect quota, balance, permission, and rate-limit errors. Common business failures include invalid token, collection failure, rate limit, daily quota, permission shortage, and insufficient balance.
+这是付费/第三方数据源。需要尊重额度、余额、权限和频控错误。常见业务错误包括 token 无效、采集失败、频率限制、日额度不足、权限不足和余额不足。
 
 ## Onebound
 
-This provider is reserved for future implementation because deployments and endpoints vary by account.
+这个 provider 预留给后续实现，因为不同账户的 endpoint 和部署方式可能不同。
 
-- Credentials:
+- 凭证：
   - `ONEBOUND_KEY`
   - `ONEBOUND_ENDPOINT`
-- Intended capabilities:
-  - keyword search
-  - item detail
-  - SKU detail
-  - shop item list
+- 计划能力：
+  - 关键词搜索
+  - 商品详情
+  - SKU 详情
+  - 店铺商品列表
 
-Do not guess endpoint paths. Add the implementation only after the exact account documentation is available.
+不要猜 endpoint 路径。只有拿到账户对应的准确文档后再实现。
 
 ## Browser Assist
 
-Browser assist is a safe fallback, not an anti-bot scraper.
+`browser_assist` 是安全 fallback，不是反爬浏览器。
 
-- Generate a Taobao search URL from the parsed query.
-- Ask the user to complete login or verification manually when needed.
-- Extract only visible product information needed for comparison.
-- Do not save cookies, LocalStorage, SessionStorage, or browser profiles in this repo.
+- 根据解析后的需求生成淘宝搜索 URL。
+- 需要登录或验证时，让用户手动完成。
+- 只提取任务所需的可见商品信息。
+- 不在仓库里保存 Cookie、LocalStorage、SessionStorage 或浏览器 profile。

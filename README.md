@@ -1,50 +1,53 @@
 # taobao-product-finder
 
-`taobao-product-finder` is a Codex skill and CLI helper for turning a shopping
-request into structured Taobao/Tmall product candidates.
+`taobao-product-finder` 是一个 Codex skill 和命令行工具，用来把自然语言购买需求整理成淘宝/天猫商品候选列表。
 
-It is designed for low-volume, user-authorized product research. The default
-provider order is:
+它适合低频、用户授权的商品检索和对比，例如：
 
-1. Just One API, when `JUSTONEAPI_TOKEN` is configured.
-2. Taobao Open Platform, when official credentials are configured.
-3. Browser-assist fallback, which only returns a manual search URL when API
-   credentials are unavailable.
+```text
+找 JST PH2.0 2P 公母插头带线，优先便宜，给我前 10 个候选
+```
 
-The project does not bypass login, CAPTCHA, rate limits, robot rules, or any
-platform access restriction.
+默认数据源顺序：
 
-## Install
+1. 配好 `JUSTONEAPI_TOKEN` 时，优先用 Just One API。
+2. 配好淘宝开放平台凭证时，可走官方 API。
+3. 没有 API 凭证时，退回 `browser_assist`，只生成手动确认用的淘宝搜索链接。
 
-Clone the repository, then install the skill into Codex:
+本项目不实现绕过登录、验证码、风控、频控、robots 规则或平台访问限制的能力。
+
+## 安装
+
+克隆仓库后，在仓库根目录运行：
 
 ```powershell
-cd taobao-product-finder
 python .\taobao-product-finder\scripts\install_skill.py --force
 ```
 
-The default install target is:
+默认安装到：
 
 ```text
 %USERPROFILE%\.codex\skills\taobao-product-finder
 ```
 
-## Configure
+安装后 Codex 就可以自动发现这个 skill。
 
-Copy the example environment file and fill in your own credentials:
+## 配置
+
+`.env.example` 只放变量名，不要把真实 token 提交到 Git：
 
 ```powershell
 Copy-Item .\taobao-product-finder\.env.example .\taobao-product-finder\.env
 ```
 
-For Just One API:
+推荐先配置 Just One API：
 
 ```powershell
 [Environment]::SetEnvironmentVariable("JUSTONEAPI_TOKEN", "your_token_here", "User")
 [Environment]::SetEnvironmentVariable("TAOBAO_PRODUCT_PROVIDER", "justoneapi", "User")
 ```
 
-For Taobao Open Platform:
+如果你有淘宝开放平台权限，也可以配置：
 
 ```powershell
 [Environment]::SetEnvironmentVariable("TAOBAO_APP_KEY", "your_app_key", "User")
@@ -52,47 +55,46 @@ For Taobao Open Platform:
 [Environment]::SetEnvironmentVariable("TAOBAO_ADZONE_ID", "your_adzone_id", "User")
 ```
 
-Restart Codex or your terminal after changing user-level environment variables.
+设置用户级环境变量后，重启 Codex 或终端再运行。
 
-## CLI Usage
+## 命令行使用
 
-Run from the repository root:
+在仓库根目录运行：
 
 ```powershell
 python .\taobao-product-finder\scripts\taobao_product_finder.py `
-  --query "12V to 5V 3A power module under 20 RMB, prefer free shipping" `
+  --query "JST PH2.0 2P 公母插头带线，优先便宜" `
   --provider thirdparty `
   --top-n 10 `
   --format md
 ```
 
-Common options:
+常用参数：
 
 ```text
---query              Shopping requirement, item URL, or item ID.
---provider           auto | official | thirdparty | justoneapi | browser_assist.
---top-n              Number of candidates to keep.
---format             md | json | csv.
---out                Optional output file path.
---min-price          Minimum price filter.
---max-price          Maximum price filter.
---tmall-only         Prefer or require Tmall candidates.
---need-free-shipment Prefer or require free shipping candidates.
---sort               relevance | sales | price_asc | price_desc.
+--query              购买需求、商品链接或商品 ID。
+--provider           auto | official | thirdparty | justoneapi | browser_assist。
+--top-n              保留多少个候选商品。
+--format             md | json | csv。
+--out                可选输出文件路径。
+--min-price          最低价过滤。
+--max-price          最高价过滤。
+--tmall-only         优先或限定天猫商品。
+--need-free-shipment 优先或限定包邮商品。
+--sort               relevance | sales | price_asc | price_desc。
 ```
 
-## Use In Codex
+## 在 Codex 中调用
 
-After installation, ask Codex naturally, for example:
+安装后直接用自然语言说需求即可，例如：
 
 ```text
-Use taobao-product-finder to find JST PH2.0 2P connector cables, top 10, prefer low price.
+用 taobao-product-finder 帮我找 JST PH2.0 2P 公母插头带线，前 10 个，优先便宜。
 ```
 
-The skill should return a comparison table, product links, provider warnings,
-and manual confirmation notes when fields are missing.
+期望输出包括：商品对比表、链接、价格、销量/付款人数、店铺、地区、推荐理由、风险提示，以及字段缺失时的人工确认提醒。
 
-## Tests
+## 测试
 
 ```powershell
 python -m py_compile `
@@ -102,22 +104,19 @@ python -m py_compile `
 python -m unittest discover -s .\taobao-product-finder\tests
 ```
 
-If you have the Codex skill validator installed:
+如果本机安装了 Codex skill 校验脚本：
 
 ```powershell
 python "%USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate.py" `
   ".\taobao-product-finder"
 ```
 
-## Security
+## 安全提醒
 
-Never commit `.env`, API tokens, app secrets, cookies, LocalStorage,
-SessionStorage, browser profiles, raw API payloads, large exports, or account
-data. Use your own credentials and rotate them immediately if they are exposed.
+不要提交 `.env`、API token、app secret、Cookie、LocalStorage、SessionStorage、浏览器 profile、原始 API 响应、大批量导出结果或账号数据。
 
-## Trademarks
+如果凭证意外暴露，先去对应平台后台旋转或删除 token，再继续开发。
 
-This project is not affiliated with, endorsed by, or sponsored by Taobao, Tmall,
-Alibaba, or Just One API. Product and service names are used only to describe
-compatible data sources and configuration. Users are responsible for complying
-with API terms, platform rules, and applicable laws.
+## 商标免责声明
+
+本项目不是淘宝、天猫、阿里巴巴或 Just One API 的官方项目，也未获得其赞助或背书。Taobao、Tmall、Alibaba、Just One API 等名称仅用于说明兼容的数据源和配置方式。使用者需要自行遵守 API 服务条款、平台规则和适用法律。

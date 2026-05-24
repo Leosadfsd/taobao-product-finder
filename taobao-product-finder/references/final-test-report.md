@@ -1,31 +1,26 @@
-# Public Release Test Report
+# 公开版测试报告
 
-Date: 2026-05-24
+日期：2026-05-24
 
-Branch: `codex/taobao-product-finder-public`
+分支：`codex/taobao-product-finder-public`
 
-## Verdict
+## 结论
 
-`taobao-product-finder` is ready for a public source-code share.
+`taobao-product-finder` 已整理为适合公开分享的源码版。
 
-The public version keeps the runnable skill, CLI, tests, installer, extension
-points, and example configuration. It removes private smoke-test details such as
-real product IDs, shop names, prices, account balances, quota counts, local user
-paths, and raw provider outputs.
+公开版保留可运行的 skill、CLI、测试、安装脚本、扩展点和示例配置；移除了私有 smoke test 细节，例如真实商品 ID、店铺名、价格、账户余额、额度数量、本机用户路径和原始 provider 输出。
 
-## What This Version Can Do
+## 当前能力
 
-- Parse a natural-language shopping request.
-- Select Just One API when `JUSTONEAPI_TOKEN` is configured.
-- Fall back safely to browser-assist URLs when API credentials are missing.
-- Normalize candidate fields into title, price, volume, shop, location, item
-  URL, image URL, score, recommendation text, and warnings when the provider
-  returns those fields.
-- Install into `%USERPROFILE%\.codex\skills\taobao-product-finder`.
+- 解析自然语言购买需求。
+- 配置 `JUSTONEAPI_TOKEN` 后选择 Just One API。
+- API 凭证缺失时安全退回浏览器备用链接。
+- 当 provider 返回字段时，归一化标题、价格、销量/付款人数、店铺、地区、商品 URL、图片 URL、评分、推荐理由和 warning。
+- 安装到 `%USERPROFILE%\.codex\skills\taobao-product-finder`。
 
-## Required Tests
+## 必跑测试
 
-Run from the repository root:
+在仓库根目录运行：
 
 ```powershell
 python -m py_compile `
@@ -35,43 +30,40 @@ python -m py_compile `
 python -m unittest discover -s .\taobao-product-finder\tests
 ```
 
-Optional Codex skill validation:
+可选 Codex skill 校验：
 
 ```powershell
 python "%USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate.py" `
   ".\taobao-product-finder"
 ```
 
-## Latest Local Validation
+## 最近一次本地校验
 
-Completed on 2026-05-24:
+2026-05-24 完成：
 
-- `py_compile`: passed.
-- Unit tests: 17 passed.
-- Source skill validation: passed.
-- Install dry-run: passed.
-- Real configured Just One API token matches in public files: 0.
+- `py_compile`：通过。
+- 单元测试：17 个通过。
+- 源码 skill validation：通过。
+- 安装 dry-run：通过。
+- 无凭证 Markdown smoke：通过，输出中文风险提示和浏览器备用链接。
+- 真实 Just One API token 在公开文件中命中：0。
 
-## Live API Smoke Guidance
+## Live API Smoke 建议
 
-Live smoke tests must be run by each user with their own provider account and
-credentials. A minimal smoke test should use one low-frequency query, request
-only the first page, and confirm that:
+Live smoke test 需要每个使用者用自己的 provider 账户和凭证执行。建议只跑一次低频查询，只取第一页，并确认：
 
-- The provider returns at least one normalized candidate or a clear business
-  error.
-- The CLI output never prints credentials.
-- Raw provider payloads are not saved unless the user explicitly opts in.
-- No cookies, browser state, account screenshots, or quota reports are added to
-  Git.
+- provider 至少返回一个归一化候选商品，或返回清晰的业务错误。
+- CLI 输出不会打印凭证。
+- 除非用户显式使用 raw 输出，否则不保存原始 provider payload。
+- 不把 Cookie、浏览器状态、账号截图或额度报告加入 Git。
 
-## Public Safety Result
+## 公开安全结果
 
-This public branch should contain:
+公开分支应满足：
 
-- No real API tokens.
-- No committed `.env` file.
-- No account balance or quota values.
-- No real live smoke-test product rows.
-- No personal contact information.
-- No browser profile, cookies, LocalStorage, or SessionStorage.
+- 没有真实 API token。
+- 没有提交 `.env` 文件。
+- 没有账户余额或额度数值。
+- 没有真实 live smoke 商品行。
+- 没有个人联系方式。
+- 没有浏览器 profile、Cookie、LocalStorage 或 SessionStorage。

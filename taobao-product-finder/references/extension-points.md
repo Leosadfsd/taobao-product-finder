@@ -1,72 +1,72 @@
-# Extension Points
+# 扩展点
 
-## Provider Interface
+## Provider 接口
 
-Providers should expose a `search(criteria, limit)` method and return normalized `ProductCandidate` objects.
+Provider 暴露 `search(criteria, limit)` 方法，并返回归一化后的 `ProductCandidate` 列表。
 
-Add providers when a data source has a stable contract:
+新增 provider 时遵守这些约定：
 
-- Implement credential checks with environment variables.
-- Normalize source-specific fields into the shared product model.
-- Preserve the provider name and item URL for traceability.
-- Raise a provider-unavailable error with missing configuration instead of failing with a raw stack trace.
+- 用环境变量做凭证检查。
+- 把数据源字段归一化到共享商品模型。
+- 保留 provider 名和商品 URL，方便追踪来源。
+- 配置缺失时抛出 provider-unavailable 错误，不要把原始堆栈直接暴露给用户。
 
-Current providers:
+当前 provider：
 
-- `official`: Taobao Open Platform.
-- `justoneapi`: optional third-party search/detail provider.
-- `onebound`: reserved placeholder.
-- `browser_assist`: manual URL fallback.
+- `official`：淘宝开放平台。
+- `justoneapi`：可选第三方搜索/详情 provider。
+- `onebound`：预留占位。
+- `browser_assist`：人工确认用 URL fallback。
 
-## Pipeline Stages
+## Pipeline 阶段
 
-Keep these stages separate:
+保持这些阶段分离：
 
-1. `parse_requirement`: natural language to `QueryCriteria`.
-2. `provider.search`: fetch candidates.
-3. `normalize`: convert provider payloads to `ProductCandidate`.
-4. `rank_products`: score and order candidates.
-5. `format_report`: Markdown, JSON, or CSV.
+1. `parse_requirement`：自然语言需求转 `QueryCriteria`。
+2. `provider.search`：获取候选商品。
+3. `normalize`：把 provider payload 转成 `ProductCandidate`。
+4. `rank_products`：评分和排序。
+5. `format_report`：输出 Markdown、JSON 或 CSV。
 
-Future features should slot into one stage instead of mixing concerns.
+后续功能应挂到某一个明确阶段，不要把解析、获取、排序和格式化混在一起。
 
-## Ranking
+## 排序
 
-The default score combines:
+默认分数由这些信号组成：
 
-- parameter/title match
-- price fit
-- sales or volume signal
-- shop signal
-- information completeness
+- 参数/标题匹配
+- 价格匹配
+- 销量或付款人数信号
+- 店铺信号
+- 信息完整度
 
-When adding domain-specific ranking, make it additive. For example, electronics can add voltage/current/spec matchers without replacing the generic scorer.
+新增垂直领域排序时采用叠加方式。例如电子元器件可以增加电压、电流、接口规格匹配器，但不要替换通用评分器。
 
-## Formatters
+## Formatter
 
-Markdown, JSON, and CSV are intentionally independent. Add HTML reports or spreadsheet exports as new formatter functions.
+Markdown、JSON、CSV 彼此独立。HTML 报告或表格导出应作为新的 formatter 增加。
 
-Formatter rules:
+Formatter 规则：
 
-- Do not include API secrets or cookies.
-- Keep missing fields explicit.
-- Include source provider and retrieval warnings.
-- Preserve item URLs so the user can inspect the product manually.
+- 不输出 API secret 或 Cookie。
+- 明确展示缺失字段。
+- 保留 provider 和获取过程中的 warning。
+- 保留商品 URL，方便用户人工核对。
 
-## Planned Future Features
+## 后续可扩展功能
 
-Safe extension candidates:
+安全的扩展方向：
 
-- price history cache stored outside Git
-- scheduled price monitor
-- HTML comparison report
+- 价格历史缓存，存放在 Git 外部
+- 定时价格监控
+- HTML 对比报告
 - 1688 provider
-- SKU-focused detail view
-- electronics-specific spec parser
+- SKU 详情视图
+- 电子元器件规格解析器
 
-Avoid:
+避免实现：
 
-- anti-detection browser automation
-- credential or cookie persistence
-- large-scale scraping modes
-- unverified field fabrication
+- 反检测浏览器自动化
+- 凭证或 Cookie 持久化
+- 大规模抓取模式
+- 未验证字段的编造填充
