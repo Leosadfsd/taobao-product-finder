@@ -1,0 +1,40 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*secret*
+*token*
+
+# Browser/account state
+cookie/
+cookies/
+LocalStorage/
+SessionStorage/
+browser-profile/
+playwright-profile/
+storage_state*.json
+
+# Generated exports and temporary output
+outputs/
+exports/
+reports/
+tmp/
+temp/
+*.csv
+*.xlsx
+*.jsonl
+
+# Python/cache/test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
