@@ -30,6 +30,35 @@ Provider 暴露 `search(criteria, limit)` 方法，并返回归一化后的 `Pro
 
 后续功能应挂到某一个明确阶段，不要把解析、获取、排序和格式化混在一起。
 
+## CLI 子命令
+
+当前 CLI 使用单仓库、多子命令演进：
+
+- `search`：现有商品搜索。旧版无子命令的 `--query` 写法继续兼容。
+- `bom`：把 Markdown/自然语言物料清单拆成多项搜索，并输出 BOM 候选表。
+- `coupon`：预留给后续手动优惠规则计算器，不进入 BOM V1 主流程。
+
+新增子命令时，保持 provider 参数复用，避免复制 API 调用逻辑。
+
+## 功能分支纪律
+
+主线 `main` 保存稳定公开版。新能力使用独立分支：
+
+- BOM V1：`codex/feature-bom-v1`
+- 优惠券计算：后续使用 `codex/feature-coupon-calculator`
+
+每个功能分支合并前必须完成单元测试、CLI smoke、skill validation 和 secret scan。不要把真实 token、Cookie、`.env`、账号额度或批量商品结果放进分支。
+
+## BOM V1
+
+BOM V1 的边界：
+
+- 输入：`--items` 内联文本，或 `--in` UTF-8 文本文件。
+- 解析：逐行提取物料名称、规格、数量、单位、优先级。
+- 搜索：每个物料独立调用现有 provider 管线。
+- 输出：Markdown 或 CSV，包含推荐商品、单价、小计、链接和人工确认提示。
+- 不计算优惠券、跨店满减、会员价或运费。
+
 ## 排序
 
 默认分数由这些信号组成：
@@ -63,6 +92,7 @@ Formatter 规则：
 - 1688 provider
 - SKU 详情视图
 - 电子元器件规格解析器
+- `coupon` 子命令，手动输入满减/店铺券/运费规则后计算总价
 
 避免实现：
 

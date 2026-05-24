@@ -113,6 +113,43 @@ class SearchReport:
     fallback_url: str = ""
 
 
+@dataclass
+class BomItem:
+    index: int
+    raw_text: str
+    name: str
+    spec: str = ""
+    quantity: float = 1.0
+    unit: str = ""
+    priority: str = ""
+    note: str = ""
+
+
+@dataclass
+class BomLine:
+    item: BomItem
+    report: SearchReport
+    selected: ProductCandidate | None = None
+    subtotal: float | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class BomReport:
+    source: str
+    items: list[BomItem]
+    lines: list[BomLine]
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def total_known(self) -> float:
+        return round(sum(line.subtotal or 0 for line in self.lines), 2)
+
+    @property
+    def unknown_count(self) -> int:
+        return sum(1 for line in self.lines if line.subtotal is None)
+
+
 def extract_item_ids(text: str) -> list[str]:
     ids: list[str] = []
     patterns = [
@@ -240,6 +277,90 @@ def browser_search_url(criteria: QueryCriteria) -> str:
         return f"https://item.taobao.com/item.htm?id={criteria.item_ids[0]}"
     query = criteria.keyword or criteria.query
     return TAOBAO_SEARCH_URL + "?" + urllib.parse.urlencode({"q": query})
+
+
+def parse_bom_items(text: str) -> list[BomItem]:
+    items: list[BomItem] = []
+    for raw_line in text.splitlines():
+        cleaned = clean_bom_line(raw_line)
+        if not cleaned:
+            continue
+        item = parse_bom_item(cleaned, len(items) + 1)
+        if item.name:
+            items.append(item)
+    if not items and text.strip():
+        items.append(parse_bom_item(text.strip(), 1))
+    return items
+
+
+def clean_bom_line(line: str) -> str:
+    text = line.strip()
+    if not text or text.startswith("```"):
+        return ""
+    if re.fullmatch(r"[-:| ]+", text):
+        return ""
+    if text.startswith("#"):
+        return ""
+    if re.search(r"(清单|BOM|用途|备注|先搜这个|建议买)[:：]\s*$", text, flags=re.I):
+        return ""
+    text = re.sub(r"^\s*(?:[-*+]|\d+[.)、]|[（(]\d+[）)])\s*", "", text)
+    text = re.sub(r"^\[[ xX]\]\s*", "", text)
+    return text.strip()
+
+
+def parse_bom_item(text: str, index: int) -> BomItem:
+    body, quantity, unit = split_bom_quantity(text)
+    priority = ""
+    priority_match = re.search(r"(优先[^，,；;。]+)", body)
+    if priority_match:
+        priority = priority_match.group(1).strip()
+        body = (body[: priority_match.start()] + body[priority_match.end() :]).strip()
+    body = re.sub(r"[，,；;。]+$", "", body).strip()
+    spec = extract_bom_spec(body)
+    return BomItem(
+        index=index,
+        raw_text=text,
+        name=body or text,
+        spec=spec,
+        quantity=quantity,
+        unit=unit,
+        priority=priority,
+        note="" if body == text else text,
+    )
+
+
+def split_bom_quantity(text: str) -> tuple[str, float, str]:
+    patterns = [
+        r"^(?P<body>.+?)\s*(?:[xX×*]\s*)(?P<qty>\d+(?:\.\d+)?)\s*(?P<unit>对|个|件|只|套|米|m|根|条|片|包|卷|盒|pcs|PCS)?\s*$",
+        r"^(?P<body>.+?)\s+(?P<qty>\d+(?:\.\d+)?)\s*(?P<unit>对|个|件|只|套|米|m|根|条|片|包|卷|盒|pcs|PCS)\s*$",
+        r"^(?P<body>.+?)\s+数量[:：]?\s*(?P<qty>\d+(?:\.\d+)?)\s*(?P<unit>对|个|件|只|套|米|m|根|条|片|包|卷|盒|pcs|PCS)?\s*$",
+    ]
+    for pattern in patterns:
+        match = re.match(pattern, text, flags=re.I)
+        if match:
+            return match.group("body").strip(), float(match.group("qty")), match.group("unit") or ""
+    return text.strip(), 1.0, ""
+
+
+def extract_bom_spec(text: str) -> str:
+    patterns = [
+        r"\bJST\b",
+        r"\bPH\d+(?:\.\d+)?\b",
+        r"\b\d+(?:\.\d+)?\s*(?:AWG|V|A|W|P|mm|cm|mAh|Ah)\b",
+        r"\b(?:Type-C|USB-C|DC-DC|LM\d+|MP\d+)\b",
+    ]
+    specs: list[str] = []
+    for pattern in patterns:
+        for match in re.findall(pattern, text, flags=re.I):
+            value = re.sub(r"\s+", "", str(match))
+            if value and value not in specs:
+                specs.append(value)
+    return " ".join(specs)
+
+
+def format_quantity(value: float, unit: str = "") -> str:
+    number = f"{value:g}"
+    return f"{number}{unit}" if unit else number
 
 
 class BaseProvider:
@@ -747,6 +868,52 @@ def run_pipeline(args: argparse.Namespace) -> SearchReport:
     )
 
 
+def read_bom_source(args: argparse.Namespace) -> str:
+    parts: list[str] = []
+    if getattr(args, "input_path", None):
+        with open(args.input_path, "r", encoding="utf-8") as handle:
+            parts.append(handle.read())
+    if getattr(args, "items", None):
+        parts.append(args.items)
+    return "\n".join(part for part in parts if part.strip())
+
+
+def run_bom_pipeline(args: argparse.Namespace) -> BomReport:
+    source = read_bom_source(args)
+    items = parse_bom_items(source)
+    lines: list[BomLine] = []
+    warnings: list[str] = []
+    if not items:
+        warnings.append("没有解析到 BOM 物料项；请用换行、序号或 Markdown 列表输入。")
+        return BomReport(source=source, items=[], lines=[], warnings=warnings)
+
+    for item in items:
+        query = " ".join(part for part in [item.name, item.priority] if part).strip()
+        search_args = argparse.Namespace(
+            query=query,
+            min_price=args.min_price,
+            max_price=args.max_price,
+            tmall_only=args.tmall_only,
+            need_free_shipment=args.need_free_shipment,
+            sort=args.sort,
+            provider=args.provider,
+            timeout=args.timeout,
+            detail_limit=args.detail_limit,
+            sign_method=args.sign_method,
+            top_n=args.top_n,
+        )
+        report = run_pipeline(search_args)
+        selected = report.products[0] if report.products else None
+        subtotal = round(selected.price * item.quantity, 2) if selected and selected.price is not None else None
+        line_warnings = list(report.warnings)
+        if not selected:
+            line_warnings.append("未选出可自动计算的候选商品，需人工确认。")
+        elif selected.price is None:
+            line_warnings.append("候选商品缺少价格，无法计算小计。")
+        lines.append(BomLine(item=item, report=report, selected=selected, subtotal=subtotal, warnings=list(dict.fromkeys(line_warnings))))
+    return BomReport(source=source, items=items, lines=lines, warnings=warnings)
+
+
 def format_markdown(report: SearchReport) -> str:
     lines = [
         "# 淘宝商品查找结果",
@@ -818,6 +985,52 @@ def format_json(report: SearchReport, include_raw: bool = False) -> str:
     return json.dumps(report_to_dict(report, include_raw=include_raw), ensure_ascii=False, indent=2) + "\n"
 
 
+def format_bom_markdown(report: BomReport) -> str:
+    lines = [
+        "# BOM 商品候选表",
+        "",
+        f"- 物料项：{len(report.items)}",
+        f"- 已知小计合计：{report.total_known:g}",
+        f"- 需人工确认：{report.unknown_count}",
+        "",
+        "| 序号 | 物料 | 规格 | 数量 | 推荐商品 | 单价 | 小计 | 数据源 | 链接 | 风险提示 |",
+        "| ---: | --- | --- | ---: | --- | ---: | ---: | --- | --- | --- |",
+    ]
+    for line in report.lines:
+        item = line.item
+        product = line.selected
+        title = product.title if product else "需人工确认"
+        unit_price = "" if not product or product.price is None else f"{product.price:g}"
+        subtotal = "" if line.subtotal is None else f"{line.subtotal:g}"
+        link_url = product.item_url if product and product.item_url else line.report.fallback_url
+        link = f"[打开]({link_url})" if link_url else ""
+        warning_text = "；".join(line.warnings[:3])
+        lines.append(
+            "| {index} | {name} | {spec} | {quantity} | {title} | {unit_price} | {subtotal} | {provider} | {link} | {warnings} |".format(
+                index=item.index,
+                name=md_cell(item.name),
+                spec=md_cell(item.spec),
+                quantity=format_quantity(item.quantity, item.unit),
+                title=md_cell(title),
+                unit_price=unit_price,
+                subtotal=subtotal,
+                provider=line.report.provider,
+                link=link,
+                warnings=md_cell(warning_text),
+            )
+        )
+    if report.warnings:
+        lines.append("")
+        lines.append("## 全局提示")
+        for warning in report.warnings:
+            lines.append(f"- {warning}")
+    lines.append("")
+    lines.append("## 后续处理")
+    lines.append("- 小计为空的物料需要人工打开链接确认价格、规格或 SKU。")
+    lines.append("- 优惠券、跨店满减和运费不在 BOM V1 自动计算范围内。")
+    return "\n".join(lines) + "\n"
+
+
 def write_csv(report: SearchReport, path: str | None) -> str:
     fields = [
         "rank",
@@ -852,12 +1065,50 @@ def write_csv(report: SearchReport, path: str | None) -> str:
     return "" if path else ""
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="安全检索和对比淘宝/天猫商品。")
-    parser.add_argument("--query", required=True, help="自然语言购买需求、商品链接或商品 ID。")
-    parser.add_argument("--top-n", type=int, default=10, help="最多返回的商品数量。")
-    parser.add_argument("--format", choices=["md", "json", "csv"], default="md", help="输出格式。")
-    parser.add_argument("--out", help="输出文件路径。CSV 未指定时写到 stdout。")
+def write_bom_csv(report: BomReport, path: str | None) -> str:
+    fields = [
+        "line",
+        "material",
+        "spec",
+        "quantity",
+        "unit",
+        "selected_title",
+        "unit_price",
+        "subtotal",
+        "provider",
+        "item_url",
+        "fallback_url",
+        "warnings",
+    ]
+    output = sys.stdout if not path else open(path, "w", newline="", encoding="utf-8-sig")
+    try:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        for line in report.lines:
+            product = line.selected
+            writer.writerow(
+                {
+                    "line": line.item.index,
+                    "material": line.item.name,
+                    "spec": line.item.spec,
+                    "quantity": f"{line.item.quantity:g}",
+                    "unit": line.item.unit,
+                    "selected_title": product.title if product else "",
+                    "unit_price": "" if not product or product.price is None else f"{product.price:g}",
+                    "subtotal": "" if line.subtotal is None else f"{line.subtotal:g}",
+                    "provider": line.report.provider,
+                    "item_url": product.item_url if product else "",
+                    "fallback_url": line.report.fallback_url,
+                    "warnings": "；".join(line.warnings),
+                }
+            )
+    finally:
+        if path:
+            output.close()
+    return "" if path else ""
+
+
+def add_provider_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--provider", choices=["auto", "official", "justoneapi", "thirdparty", "onebound", "browser_assist"], default="auto")
     parser.add_argument("--min-price", type=float)
     parser.add_argument("--max-price", type=float)
@@ -867,30 +1118,88 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--timeout", type=int, default=30)
     parser.add_argument("--detail-limit", type=int, default=5, help="使用官方详情 API 补全的前 N 个候选商品数量。")
     parser.add_argument("--sign-method", choices=["hmac", "md5"], default="hmac")
+
+
+def add_search_arguments(parser: argparse.ArgumentParser, query_required: bool) -> None:
+    parser.add_argument("--query", required=query_required, help="自然语言购买需求、商品链接或商品 ID。")
+    parser.add_argument("--top-n", type=int, default=10, help="最多返回的商品数量。")
+    parser.add_argument("--format", choices=["md", "json", "csv"], default="md", help="输出格式。")
+    parser.add_argument("--out", help="输出文件路径。CSV 未指定时写到 stdout。")
+    add_provider_arguments(parser)
     parser.add_argument("--include-raw", action="store_true", help="在 JSON 输出中包含 provider 原始 payload。")
+
+
+def add_bom_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--items", help="内联 BOM 清单文本。支持换行、序号和 Markdown 列表。")
+    parser.add_argument("--in", dest="input_path", help="读取 BOM 清单的 UTF-8 文本文件路径。")
+    parser.add_argument("--top-n", type=int, default=3, help="每个物料保留的候选商品数量。")
+    parser.add_argument("--format", choices=["md", "csv"], default="md", help="BOM 输出格式。")
+    parser.add_argument("--out", help="输出文件路径。CSV 未指定时写到 stdout。")
+    add_provider_arguments(parser)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="安全检索和对比淘宝/天猫商品，并支持 BOM 清单生成。")
+    add_search_arguments(parser, query_required=False)
+    subparsers = parser.add_subparsers(dest="command")
+
+    search_parser = subparsers.add_parser("search", help="按购买需求搜索淘宝/天猫商品。")
+    add_search_arguments(search_parser, query_required=True)
+
+    bom_parser = subparsers.add_parser("bom", help="把物料清单转换成淘宝/天猫候选 BOM 表。")
+    add_bom_arguments(bom_parser)
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def run_search_command(args: argparse.Namespace) -> int:
     args.top_n = max(1, args.top_n)
-    try:
-        report = run_pipeline(args)
-        if args.format == "json":
-            output = format_json(report, include_raw=args.include_raw)
-        elif args.format == "csv":
-            if args.out:
-                write_csv(report, args.out)
-                return 0
-            output = write_csv(report, None)
-        else:
-            output = format_markdown(report)
-        if args.out and args.format != "csv":
-            with open(args.out, "w", encoding="utf-8") as handle:
-                handle.write(output)
-        else:
-            sys.stdout.write(output)
+    report = run_pipeline(args)
+    if args.format == "json":
+        output = format_json(report, include_raw=args.include_raw)
+    elif args.format == "csv":
+        if args.out:
+            write_csv(report, args.out)
+            return 0
+        output = write_csv(report, None)
+    else:
+        output = format_markdown(report)
+    if args.out and args.format != "csv":
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(output)
+    else:
+        sys.stdout.write(output)
+    return 0
+
+
+def run_bom_command(args: argparse.Namespace) -> int:
+    if not args.items and not args.input_path:
+        raise ValueError("BOM 模式需要 --items 或 --in。")
+    args.top_n = max(1, args.top_n)
+    report = run_bom_pipeline(args)
+    if args.format == "csv":
+        if args.out:
+            write_bom_csv(report, args.out)
+            return 0
+        write_bom_csv(report, None)
         return 0
+    output = format_bom_markdown(report)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(output)
+    else:
+        sys.stdout.write(output)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "bom":
+            return run_bom_command(args)
+        if not args.query:
+            parser.error("search 模式需要 --query，或使用 bom --items/--in。")
+        return run_search_command(args)
     except Exception as exc:  # noqa: BLE001 - CLI should report concise failures.
         print(f"taobao-product-finder 执行失败：{exc}", file=sys.stderr)
         return 2

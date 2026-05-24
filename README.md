@@ -1,6 +1,6 @@
 # taobao-product-finder
 
-`taobao-product-finder` 是一个 Codex skill 和命令行工具，用来把自然语言购买需求整理成淘宝/天猫商品候选列表。
+`taobao-product-finder` 是一个 Codex skill 和命令行工具，用来把自然语言购买需求或 BOM 物料清单整理成淘宝/天猫商品候选列表。
 
 它适合低频、用户授权的商品检索和对比，例如：
 
@@ -59,7 +59,9 @@ Copy-Item .\taobao-product-finder\.env.example .\taobao-product-finder\.env
 
 ## 命令行使用
 
-在仓库根目录运行：
+### 搜索单个需求
+
+旧版写法仍然可用：
 
 ```powershell
 python .\taobao-product-finder\scripts\taobao_product_finder.py `
@@ -67,6 +69,34 @@ python .\taobao-product-finder\scripts\taobao_product_finder.py `
   --provider thirdparty `
   --top-n 10 `
   --format md
+```
+
+也可以显式使用 `search` 子命令：
+
+```powershell
+python .\taobao-product-finder\scripts\taobao_product_finder.py search `
+  --query "JST PH2.0 2P 公母插头带线，优先便宜" `
+  --provider thirdparty `
+  --top-n 10 `
+  --format md
+```
+
+### 生成 BOM 候选表
+
+```powershell
+python .\taobao-product-finder\scripts\taobao_product_finder.py bom `
+  --items "JST PH2.0 2P 公母插头带线 x10对`n30AWG 硅胶软线 2米" `
+  --provider browser_assist `
+  --format md
+```
+
+BOM 模式会逐项解析物料名称、规格、数量和单位，并为每一项生成候选商品或淘宝备用搜索链接。CSV 输出适合后续放进表格继续处理：
+
+```powershell
+python .\taobao-product-finder\scripts\taobao_product_finder.py bom `
+  --in .\bom.txt `
+  --format csv `
+  --out .\outputs\bom.csv
 ```
 
 常用参数：
@@ -81,7 +111,14 @@ python .\taobao-product-finder\scripts\taobao_product_finder.py `
 --max-price          最高价过滤。
 --tmall-only         优先或限定天猫商品。
 --need-free-shipment 优先或限定包邮商品。
---sort               relevance | sales | price_asc | price_desc。
+--sort               relevance | match | sales_desc | price_asc | price_desc。
+```
+
+BOM 专用参数：
+
+```text
+--items              内联 BOM 清单文本。
+--in                 UTF-8 文本清单文件路径。
 ```
 
 ## 在 Codex 中调用
@@ -93,6 +130,12 @@ python .\taobao-product-finder\scripts\taobao_product_finder.py `
 ```
 
 期望输出包括：商品对比表、链接、价格、销量/付款人数、店铺、地区、推荐理由、风险提示，以及字段缺失时的人工确认提醒。
+
+BOM 需求也可以直接说：
+
+```text
+用 taobao-product-finder 把这份物料清单生成 BOM 候选表：JST PH2.0 2P 公母插头带线 x10 对；30AWG 硅胶软线 2 米。
+```
 
 ## 测试
 

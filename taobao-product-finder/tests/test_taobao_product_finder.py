@@ -110,6 +110,97 @@ class TaobaoProductFinderTests(unittest.TestCase):
         self.assertEqual(rows[0]["title"], "x")
         self.assertEqual(rows[0]["price"], "1")
 
+    def test_parse_bom_items_from_markdown_list(self):
+        items = finder.parse_bom_items(
+            """
+            # 下一组买
+            1. JST PH2.0 2P 公母插头带线 x10对
+            - 30AWG 硅胶软线 2米
+            """
+        )
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0].name, "JST PH2.0 2P 公母插头带线")
+        self.assertEqual(items[0].quantity, 10)
+        self.assertEqual(items[0].unit, "对")
+        self.assertIn("PH2.0", items[0].spec)
+        self.assertEqual(items[1].name, "30AWG 硅胶软线")
+        self.assertEqual(items[1].quantity, 2)
+        self.assertEqual(items[1].unit, "米")
+
+    def test_bom_pipeline_uses_search_per_item_and_calculates_subtotal(self):
+        args = argparse.Namespace(
+            items="JST PH2.0 2P 公母插头带线 x10对\n30AWG 硅胶软线 2米",
+            input_path=None,
+            provider="mock",
+            top_n=2,
+            min_price=None,
+            max_price=None,
+            tmall_only=False,
+            need_free_shipment=False,
+            sort="relevance",
+            timeout=1,
+            detail_limit=0,
+            sign_method="hmac",
+        )
+
+        def fake_run(search_args):
+            price = 0.5 if "JST" in search_args.query else 2.0
+            product = finder.ProductCandidate(title=search_args.query + " 推荐", price=price, item_url="https://item.example")
+            return finder.SearchReport(search_args.query, finder.parse_requirement(search_args.query), "mock", [product])
+
+        with patch.object(finder, "run_pipeline", side_effect=fake_run):
+            report = finder.run_bom_pipeline(args)
+
+        self.assertEqual(len(report.lines), 2)
+        self.assertEqual(report.lines[0].subtotal, 5.0)
+        self.assertEqual(report.lines[1].subtotal, 4.0)
+        self.assertEqual(report.total_known, 9.0)
+        markdown = finder.format_bom_markdown(report)
+        self.assertIn("BOM 商品候选表", markdown)
+        self.assertIn("已知小计合计：9", markdown)
+
+    def test_bom_csv_output_columns(self):
+        item = finder.BomItem(index=1, raw_text="JST x2", name="JST", quantity=2)
+        product = finder.ProductCandidate(title="JST 推荐", price=1.5, item_url="https://item.example")
+        search_report = finder.SearchReport("JST", finder.parse_requirement("JST"), "mock", [product], fallback_url="https://fallback.example")
+        report = finder.BomReport("JST x2", [item], [finder.BomLine(item, search_report, product, 3.0)])
+        buffer = io.StringIO()
+        with patch.object(sys, "stdout", buffer):
+            finder.write_bom_csv(report, None)
+        rows = list(csv.DictReader(io.StringIO(buffer.getvalue())))
+        self.assertEqual(rows[0]["material"], "JST")
+        self.assertEqual(rows[0]["quantity"], "2")
+        self.assertEqual(rows[0]["subtotal"], "3")
+
+    def test_bom_browser_assist_fallback_keeps_manual_links(self):
+        args = argparse.Namespace(
+            items="JST PH2.0 2P 公母插头带线 x10对",
+            input_path=None,
+            provider="browser_assist",
+            top_n=2,
+            min_price=None,
+            max_price=None,
+            tmall_only=False,
+            need_free_shipment=False,
+            sort="relevance",
+            timeout=1,
+            detail_limit=0,
+            sign_method="hmac",
+        )
+        report = finder.run_bom_pipeline(args)
+        self.assertEqual(report.unknown_count, 1)
+        self.assertIn("s.taobao.com", report.lines[0].report.fallback_url)
+        self.assertIn("未选出可自动计算", "；".join(report.lines[0].warnings))
+
+    def test_cli_supports_legacy_search_and_subcommands(self):
+        parser = finder.build_parser()
+        legacy = parser.parse_args(["--query", "电源模块"])
+        self.assertIsNone(legacy.command)
+        search = parser.parse_args(["search", "--query", "电源模块"])
+        self.assertEqual(search.command, "search")
+        bom = parser.parse_args(["bom", "--items", "JST x2"])
+        self.assertEqual(bom.command, "bom")
+
     def test_auto_selects_justoneapi_when_token_exists(self):
         criteria = finder.parse_requirement("power module")
         with patch.dict(os.environ, {"JUSTONEAPI_TOKEN": "DUMMY_ENV_TOKEN"}, clear=True):

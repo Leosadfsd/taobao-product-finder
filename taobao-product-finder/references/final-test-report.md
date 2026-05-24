@@ -42,7 +42,7 @@ python "%USERPROFILE%\.codex\skills\.system\skill-creator\scripts\quick_validate
 2026-05-24 完成：
 
 - `py_compile`：通过。
-- 单元测试：17 个通过。
+- 单元测试：22 个通过，包含 BOM V1 解析、mock 小计、CSV 输出和 fallback。
 - 源码 skill validation：通过。
 - 安装 dry-run：通过。
 - 无凭证 Markdown smoke：通过，输出中文风险提示和浏览器备用链接。

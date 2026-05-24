@@ -1,4 +1,4 @@
 interface:
   display_name: "淘宝商品查找器"
-  short_description: "按购买需求安全检索和对比淘宝/天猫商品"
-  default_prompt: "使用 $taobao-product-finder 按我的购买需求查找并对比淘宝或天猫商品。"
+  short_description: "按购买需求或 BOM 清单安全检索和对比淘宝/天猫商品"
+  default_prompt: "使用 $taobao-product-finder 按我的购买需求或 BOM 清单查找并对比淘宝/天猫商品。"

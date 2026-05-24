@@ -65,6 +65,34 @@ python .\taobao-product-finder\scripts\taobao_product_finder.py `
 - 关键词查询生成 `s.taobao.com/search` fallback URL。
 - 商品 URL 生成 `item.taobao.com/item.htm?id=...` fallback URL。
 
+## BOM V1 验收
+
+Markdown BOM fallback：
+
+```powershell
+python .\taobao-product-finder\scripts\taobao_product_finder.py bom `
+  --items "JST PH2.0 2P 公母插头带线 x10对`n30AWG 硅胶软线 2米" `
+  --provider browser_assist `
+  --format md
+```
+
+CSV BOM fallback：
+
+```powershell
+python .\taobao-product-finder\scripts\taobao_product_finder.py bom `
+  --items "JST PH2.0 2P 公母插头带线 x10对`n30AWG 硅胶软线 2米" `
+  --provider browser_assist `
+  --format csv
+```
+
+通过标准：
+
+- 每行物料能解析出名称、规格、数量和单位。
+- API 无凭证时，每个物料都有 `s.taobao.com/search` fallback URL。
+- Markdown 输出包含已知小计合计、需人工确认数量、风险提示。
+- CSV 输出包含 `material`、`quantity`、`subtotal`、`fallback_url` 字段。
+- 优惠券和运费只提示不自动计算。
+
 ## Just One API Smoke Test
 
 前置条件：
