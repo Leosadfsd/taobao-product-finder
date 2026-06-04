@@ -1,0 +1,8 @@
+interface:
+  display_name: "硬件产品经理面试准备"
+  short_description: "为智能硬件产品经理候选人生成面试作战包"
+  brand_color: "#0F766E"
+  default_prompt: "使用 $hardware-pm-interview-prep，根据这份硬件产品经理候选人简历和岗位背景，生成一份有证据、有追问、有评分口径的面试作战包。"
+
+policy:
+  allow_implicit_invocation: true
